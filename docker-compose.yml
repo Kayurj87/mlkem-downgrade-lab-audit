@@ -3,7 +3,6 @@ name: pqc-report-a
 networks:
   pqc_lab:
     driver: bridge
-    internal: true
 
 services:
   upstream:
