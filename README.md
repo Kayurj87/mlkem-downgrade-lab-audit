@@ -1,4 +1,4 @@
-# Report A: Silent ML-KEM Downgrade Study (Multi-Hop Reverse Proxies)
+# PQC Report A: Silent ML-KEM Downgrade Study (Multi-Hop Reverse Proxies)
 
 > **100% Local Sandbox • Zero External Targets • Reproducible in 1 Click**
 
