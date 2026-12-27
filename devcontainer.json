@@ -1,0 +1,16 @@
+{
+  "name": "PQC Report A - Multi-Hop ML-KEM Downgrade Lab",
+  "image": "mcr.microsoft.com/devcontainers/python:3.12",
+  "features": {
+    "ghcr.io/devcontainers/features/docker-in-docker:2": {}
+  },
+  "postCreateCommand": "openssl version && python3 --version && echo 'Ready! Run: bash scripts/generate_certs.sh && docker compose up -d && python3 harness/run_benchmark.py'",
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "ms-python.python",
+        "ms-azuretools.vscode-docker"
+      ]
+    }
+  }
+}
