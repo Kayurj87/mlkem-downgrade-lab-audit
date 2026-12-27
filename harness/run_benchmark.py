@@ -48,6 +48,22 @@ def detect_openssl_info() -> dict:
     return {"version": version, "has_mlkem_support": has_mlkem}
 
 
+def fetch_hop2_json(host: str, port: int) -> dict | None:
+    """Use curl (if available) to reliably read the upstream JSON response body."""
+    rc, out, _ = run_cmd(
+        ["curl", "-sk", "--max-time", "4", "--tlsv1.3", f"https://{host}:{port}/"],
+        timeout=6,
+    )
+    if rc == 0:
+        m = re.search(r'(\{"hop":"upstream".*?\})', out)
+        if m:
+            try:
+                return json.loads(m.group(1))
+            except json.JSONDecodeError:
+                return None
+    return None
+
+
 def probe_tls_hop(host: str, port: int, groups: str, tls_flag: str = "-tls1_3") -> dict:
     cmd = [
         "openssl",
@@ -59,17 +75,25 @@ def probe_tls_hop(host: str, port: int, groups: str, tls_flag: str = "-tls1_3") 
         tls_flag,
         "-groups",
         groups,
-        "-brief",
     ]
     req = b"GET / HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n"
     rc, out, err = run_cmd(cmd, stdin_data=req, timeout=8)
     combined = out + "\n" + err
 
-    proto_match = re.search(r"Protocol version:\s*(\S+)", combined) or re.search(r"Protocol\s*:\s*(\S+)", combined)
-    cipher_match = re.search(r"Ciphersuite:\s*(\S+)", combined) or re.search(r"Cipher\s*:\s*(\S+)", combined)
+    proto_match = (
+        re.search(r"Protocol version:\s*(\S+)", combined)
+        or re.search(r"Protocol\s*:\s*(\S+)", combined)
+        or re.search(r"New,\s*(TLSv[0-9.]+)", combined)
+    )
+    cipher_match = (
+        re.search(r"Ciphersuite:\s*(\S+)", combined)
+        or re.search(r"Cipher\s*:\s*(\S+)", combined)
+        or re.search(r"Cipher is\s*(\S+)", combined)
+    )
     group_match = (
         re.search(r"Server Temp Key:\s*([^\r\n]+)", combined)
         or re.search(r"Negotiated TLS1\.3 group:\s*(\S+)", combined)
+        or re.search(r"Peer Temp Key:\s*([^\r\n]+)", combined)
     )
     json_body_match = re.search(r'(\{"hop":"upstream".*?\})', out)
 
@@ -79,6 +103,8 @@ def probe_tls_hop(host: str, port: int, groups: str, tls_flag: str = "-tls1_3") 
             upstream_info = json.loads(json_body_match.group(1))
         except json.JSONDecodeError:
             upstream_info = None
+    if upstream_info is None and tls_flag == "-tls1_3":
+        upstream_info = fetch_hop2_json(host, port)
 
     connected = rc == 0 and ("CONNECTION ESTABLISHED" in combined or bool(proto_match))
     return {
@@ -86,7 +112,7 @@ def probe_tls_hop(host: str, port: int, groups: str, tls_flag: str = "-tls1_3") 
         "rc": rc,
         "hop1_protocol": proto_match.group(1) if proto_match else "unknown",
         "hop1_cipher": cipher_match.group(1) if cipher_match else "unknown",
-        "hop1_group": group_match.group(1).strip() if group_match else "unknown",
+        "hop1_group": group_match.group(1).strip() if group_match else "not_reported",
         "hop2_upstream": upstream_info,
         "error_snippet": "" if connected else combined.strip().splitlines()[-1] if combined.strip() else "no output",
     }
