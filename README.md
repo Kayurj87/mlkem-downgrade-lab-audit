@@ -1,8 +1,19 @@
-# PQC Report A: Silent ML-KEM Downgrade Study (Multi-Hop Reverse Proxies)
+# Report A: Silent ML-KEM Downgrade Study (Multi-Hop Reverse Proxies)
 
-> **100% Local Sandbox • Zero External Targets • Reproducible in 1 Click**
+> **100% Local Sandbox • Verified Dec 27, 2026 (`OpenSSL 3.5.8`) • Reproducible in 1 Click**
 
-An open-source empirical benchmark harness testing whether popular reverse proxies (**Nginx**, **HAProxy**, and **Envoy**) silently downgrade hybrid post-quantum TLS 1.3 (`X25519MLKEM768`) to classical key exchange (`X25519` / `P-256`)—either on the **client → proxy hop** or on the **proxy → upstream hop**—in default vs. hardened configurations.
+An open-source empirical benchmark testing whether **Nginx**, **HAProxy**, and **Envoy** silently downgrade hybrid post-quantum TLS 1.3 (`X25519MLKEM768`) to classical key exchange (`X25519`) across a 2-hop chain (`Client → Proxy → Upstream`).
+
+## Key Finding (Verified Dec 27, 2026 — `OpenSSL 3.5.8`)
+Against the **exact same `nginx/1.30.9` upstream**, all three proxies returned `HTTP 200 OK` and `TLSv1.3` with zero warnings—yet **Hop 2 (Proxy → Upstream)** behaved very differently:
+
+| Proxy & Exact Version | TLS Stack | Hop 1 (Client → Proxy) | Hop 2 (Proxy → Upstream) | Upstream Cipher | TLS 1.2 Accepted? |
+| :--- | :--- | :--- | :--- | :--- | :---: |
+| **`nginx/1.30.9`** (`nginx:stable-alpine`) | OpenSSL 3.5+ | `X25519MLKEM768` | **`X25519MLKEM768`** | `TLS_AES_256_GCM_SHA384` | **Yes** |
+| **`HAProxy 3.4.10`** (`haproxy:lts-alpine`) | OpenSSL 3.5+ | `X25519MLKEM768` | **`X25519MLKEM768`** | `TLS_AES_256_GCM_SHA384` | **Yes** |
+| **`Envoy 1.32.13`** (`v1.32-latest`) | BoringSSL | `TLSv1.3` | **`X25519` (Silently Downgraded)** | `TLS_AES_128_GCM_SHA256` | **Yes** |
+
+*Fairness note:* `Envoy 1.32.13` is an older minor branch still common in production alongside current `nginx/1.30.9` and `HAProxy 3.4.10`. Full raw upstream logs and JSON echoes are in [`REPORT_A_DRAFT.md`](REPORT_A_DRAFT.md). **Run it yourself**—do not trust static CBOM checklists alone.
 
 ## Why This Matters (Q1 2027)
 - **Multi-hop reality:** Regulated networks (e.g., banking portals, UIDAI Circular 12 chains, enterprise API gateways) terminate TLS multiple times. Upgrading only the front door does not protect the upstream hop.
@@ -49,7 +60,7 @@ Every run writes verifiable raw logs to:
 - `results/results.json`
 - `results/results.csv`
 
-> **Zero Fabricated Results:** This repository ships with no pre-filled benchmark numbers. Run the harness yourself to generate authentic logs tied to the exact container image digests and OpenSSL version in your environment.
+> **Reproducible & Auditable:** Baseline results above were generated on Dec 27, 2026 inside GitHub Codespaces (`OpenSSL 3.5.8`). Run the harness yourself to verify against the exact container image digests and OpenSSL version in your own environment.
 
 ---
 
